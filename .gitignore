@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.local.example
+!.env.aws.example
+release.env
+release.prev.env
+*.pem
+acme.json

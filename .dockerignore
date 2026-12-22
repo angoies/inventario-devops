@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.env*
+*.pem
+acme.json
+tests
+deploy
+compose*.yaml
+release*.env
+README.md
+requirements-dev.txt

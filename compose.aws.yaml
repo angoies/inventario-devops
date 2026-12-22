@@ -1,0 +1,85 @@
+# HTTPS con wildcard DNS-01. DuckDNS por defecto; freeMyIP alternativo.
+services:
+  traefik:
+    image: traefik:v3.7
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--certificatesresolvers.le.acme.email=${LE_EMAIL:?Define LE_EMAIL}"
+      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.le.acme.caserver=${ACME_CA:?Define ACME_CA}"
+      - "--certificatesresolvers.le.acme.dnschallenge.provider=${DNS_PROVIDER:-duckdns}"
+    environment:
+      # Solo se utiliza el token del proveedor seleccionado.
+      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:-}
+      FREEMYIP_TOKEN: ${FREEMYIP_TOKEN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - acme:/letsencrypt
+    networks:
+      - proxy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: inventario
+      POSTGRES_USER: inventario
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventario -d inventario"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:?Define API_IMAGE con tag o digest}
+    environment:
+      DB_HOST: db
+      DB_NAME: inventario
+      DB_USER: inventario
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - proxy
+      - backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=inventario-proxy"
+      - "traefik.http.routers.api.rule=Host(`${APP_HOST:?Define APP_HOST}`)"
+      - "traefik.http.routers.api.entrypoints=websecure"
+      - "traefik.http.routers.api.tls=true"
+      - "traefik.http.routers.api.tls.certresolver=le"
+      - "traefik.http.routers.api.tls.domains[0].main=*.${BASE_DOMAIN:?Define BASE_DOMAIN}"
+      - "traefik.http.services.api.loadbalancer.server.port=8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/status', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+networks:
+  proxy:
+    name: inventario-proxy
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
+  acme:
+    name: ${ACME_VOLUME:-inventario-acme-staging}
