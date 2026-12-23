@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 
 from app import db
 
-MESSAGE = "Inventario de material informático"
+MESSAGE = "Material informático"
 
 
 @asynccontextmanager
