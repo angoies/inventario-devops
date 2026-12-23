@@ -21,7 +21,6 @@ app = FastAPI(title="Inventario DAW", lifespan=lifespan)
 
 @app.get("/")
 def home():
-    x = "no se usa para nada"
     return {
         "mensaje": MESSAGE,
         "version": os.environ.get("APP_VERSION", "local"),
